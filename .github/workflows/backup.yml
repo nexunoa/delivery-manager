@@ -1,0 +1,64 @@
+name: 本番 DB のバックアップ
+
+# お客さま用の本番 DB（Neon）を毎日書き出し、暗号化して GitHub Actions の成果物として30日間保管する。
+# Neon の無料プランで戻せるのは6時間前までなので、それより前に戻すときはこのバックアップを使う。
+# マイグレーション（DB の変更）を含む変更を本番に出す前にも、Actions タブから手動で実行しておく。
+#
+# 必要なリポジトリの Secrets（Settings → Secrets and variables → Actions）
+#   PROD_DATABASE_URL   本番 DB の接続文字列（Neon の「接続プーラーを通さない」方。-pooler の付かないホスト）
+#   BACKUP_PASSPHRASE   暗号化の合言葉（長いランダムな文字列。リポジトリの外にも控えておく。無くすと復元できない）
+# Secrets が無いあいだは何もしない（公開デモだけの間は失敗にしない）。
+#
+# 復元（新しい DB へ。本番に上書きする前に、必ず別の DB で中身を確かめる）
+#   gpg --batch --pinentry-mode loopback --passphrase "$BACKUP_PASSPHRASE" -d backup.dump.gpg > backup.dump
+#   pg_restore --no-owner --no-acl -d "<復元先の接続文字列>" backup.dump
+
+on:
+  schedule:
+    - cron: "0 18 * * *" # 毎日 3:00（日本時間）
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PROD_DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - name: 設定の確認
+        id: check
+        run: |
+          if [ -z "$PROD_DATABASE_URL" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "PROD_DATABASE_URL・BACKUP_PASSPHRASE が未設定のため、バックアップを行いません"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: PostgreSQL 17 のクライアントを入れる
+        if: steps.check.outputs.skip != 'true'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -q postgresql-client-17
+      - name: 書き出しと暗号化
+        if: steps.check.outputs.skip != 'true'
+        run: |
+          set -euo pipefail
+          stamp=$(TZ=Asia/Tokyo date +%Y%m%d-%H%M)
+          echo "STAMP=$stamp" >> "$GITHUB_ENV"
+          /usr/lib/postgresql/17/bin/pg_dump --format=custom --no-owner --no-acl -d "$PROD_DATABASE_URL" -f backup.dump
+          /usr/lib/postgresql/17/bin/pg_restore --list backup.dump > /dev/null   # 壊れていないか確かめる
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$BACKUP_PASSPHRASE" --symmetric --cipher-algo AES256 -o "backup-$stamp.dump.gpg" backup.dump
+          rm backup.dump
+          ls -l "backup-$stamp.dump.gpg"
+      - name: 保管（30日）
+        if: steps.check.outputs.skip != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: db-backup-${{ env.STAMP }}
+          path: backup-*.dump.gpg
+          retention-days: 30
+          if-no-files-found: error

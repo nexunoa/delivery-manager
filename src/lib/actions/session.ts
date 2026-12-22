@@ -6,6 +6,7 @@ import { z } from "zod";
 import { asUser, db } from "@/lib/db";
 import { getAuthUserId, getCurrentUser } from "@/lib/auth";
 import { createDemoSandbox, DEMO_TTL_HOURS, DemoCapacityError, ensureDemoCapacity } from "@/lib/demo/sandbox";
+import { demoEnabled } from "@/lib/app-mode";
 import { serverEnv } from "@/lib/env";
 import { verifyPassword } from "@/lib/password";
 import { endSession, record, startSession, underLimit } from "@/lib/session";
@@ -63,7 +64,9 @@ export async function signInWithPassword(input: z.infer<typeof loginSchema>): Pr
 /** デモを開始する：匿名の利用者を作ってログイン → 訪問者専用のデモ会社を作成 */
 export async function startDemo(role: "admin" | "driver"): Promise<ActionResult> {
   if (role !== "admin" && role !== "driver") return { ok: false, error: "不正な操作です" };
-  let auth = await getAuthUserId();
+  if (!demoEnabled()) return { ok: false, error: "この環境ではデモを利用できません" };
+  const existing = await getAuthUserId();
+  let auth: { id: string; isAnonymous: boolean } | null = existing;
   if (!auth) {
     // 匿名の利用者を作る前に、デモ環境を新しく作れるか確かめる
     const byIp = `demo:ip:${await clientIp()}`;

@@ -8,7 +8,8 @@ import { DispatchBoard } from "@/components/dispatch/dispatch-board";
 import { MapDriverFilter } from "@/components/dispatch/map-driver-filter";
 import { MapPanel } from "@/components/map/map-panel";
 import { NewOrderButton } from "@/components/orders/new-order-button";
-import { asAdmin } from "@/lib/auth";
+import { demoEnabled } from "@/lib/app-mode";
+import { asAdmin, requireUser } from "@/lib/auth";
 import { getDispatchBoard } from "@/lib/data/dispatch";
 import { getDriverPositions } from "@/lib/data/driver-positions";
 import { getMapOrders } from "@/lib/data/map";
@@ -36,6 +37,8 @@ export default async function DispatchPage({ searchParams }: { searchParams: Sea
   const nextDay = addDays(day, 1);
   // ドライバーの現在地は本日の地図だけ（過去・未来の日には意味がない）
   const live = view === "map" && day === today;
+  // 公開デモの環境では見本の会社も架空のデータ
+  const isDemo = (await requireUser()).isDemo || demoEnabled();
   const { board, options, mapOrders, next, driverPositions } = await asAdmin(async (tx) => {
     const [board, options, mapOrders, next, driverPositions] = await Promise.all([
       getDispatchBoard(tx, day),
@@ -127,6 +130,7 @@ export default async function DispatchPage({ searchParams }: { searchParams: Sea
               drivers={board.drivers.map((d) => ({ id: d.id, name: d.name }))}
             />
             <MapPanel
+              demo={isDemo}
               orders={mapOrders}
               fitKey={`${day}|${driverFilter ?? ""}`}
               withList

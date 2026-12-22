@@ -24,6 +24,13 @@ describe("公開環境（Vercel）の環境変数の確認", () => {
     expect(errors[2]).toContain("CRON_SECRET を設定してください");
   });
 
+  it("お客さま用の本番（APP_MODE=production）では見本の会社のパスワードは要らない", () => {
+    const { SEED_LOGIN_PASSWORD: _unused, ...rest } = OK_ENV;
+    void _unused;
+    expect(checkProductionEnv({ ...rest, APP_MODE: "production" })).toEqual([]);
+    expect(checkProductionEnv({ ...OK_ENV, APP_MODE: "prod" }).join("\n")).toContain("APP_MODE は production か demo");
+  });
+
   it.each([
     [{ DATABASE_URL: "not a url" }, "接続文字列"],
     [{ DATABASE_URL: "https://example.com" }, "postgresql://"],

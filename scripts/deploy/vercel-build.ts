@@ -5,10 +5,13 @@
  *   2. マイグレーション（適用済みのものは飛ばす）
  *   3. 見本の会社を「今」を基準に作り直す（公開のたびに日付が新しくなる）
  *   4. デモデータの整合性チェック
+ * APP_MODE=production（お客さま用の本番）では 3・4 を行わない（見本の会社を作らない）。
+ * 本番の DB にマイグレーションを当てる前には、バックアップ（.github/workflows/backup.yml）を手動で実行しておく。
  * プレビュー（ブランチごとの公開）では DB を変更しない（まだ取り込んでいない変更で本番の DB を書き換えないため）。
  * このあと vercel-build の続きで next build を実行する。
  */
 import postgres from "postgres";
+import { appMode } from "@/lib/app-mode";
 import { DEFAULT_DEMO_SEED } from "@/lib/demo/generator";
 import { toPostgresJsUrl } from "@/lib/db/url";
 import { migrate } from "../db/migrate";
@@ -33,6 +36,10 @@ async function main() {
   const sql = postgres(toPostgresJsUrl(url), { max: 1, prepare: false, onnotice: () => {} });
   try {
     await migrate(sql);
+    if (appMode(process.env) === "production") {
+      console.log("APP_MODE=production：見本の会社は作りません");
+      return;
+    }
     await seedShowcase(sql, { seed: DEFAULT_DEMO_SEED, now: new Date(), passwords: seedPasswords(process.env, url) });
     const failed = await verifyIntegrity(sql);
     if (failed > 0) throw new Error(`デモデータの整合性チェックで ${failed} 件の違反がありました`);

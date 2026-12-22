@@ -1,6 +1,7 @@
 "use client";
 import { useTransition } from "react";
-import { LogOut, Smartphone, LayoutDashboard, RotateCcw } from "lucide-react";
+import Link from "next/link";
+import { KeyRound, LogOut, Smartphone, LayoutDashboard, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -56,6 +57,14 @@ export function UserMenu({
             </DropdownMenuItem>
             <DropdownMenuSeparator />
           </>
+        )}
+        {!isDemo && (
+          <DropdownMenuItem asChild>
+            <Link href="/account/password">
+              <KeyRound />
+              パスワードの変更
+            </Link>
+          </DropdownMenuItem>
         )}
         <DropdownMenuItem disabled={pending} onSelect={() => startTransition(() => signOut())}>
           <LogOut />

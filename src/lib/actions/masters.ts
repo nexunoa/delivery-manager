@@ -2,10 +2,10 @@
 import { revalidatePath } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import { z } from "zod";
-import { asAdmin, type CurrentUser } from "@/lib/auth";
+import { asAdmin, getCurrentUser, type CurrentUser } from "@/lib/auth";
 import type { Tx } from "@/lib/db";
 import { todayJst } from "@/lib/date";
-import { approximateLocation } from "@/lib/domain/location";
+import { locateAddress } from "@/lib/geocode";
 import {
   assignVehicleSchema, clientSchema, driverSchema, vehicleSchema,
   type ClientInput, type DriverInput, type VehicleInput,
@@ -262,7 +262,7 @@ export async function saveClient(input: ClientInput, id?: string): Promise<Maste
   if (!parsed.success) return { ok: false, error: "入力内容を確認してください", fieldErrors: toFieldErrors(parsed.error) };
   if (invalidId(id)) return { ok: false, error: "荷主が見つかりません" };
   const v = parsed.data;
-  const loc = v.address ? approximateLocation(v.address) : null;
+  const loc = v.address ? await locateAddress(v.address, { demo: (await getCurrentUser())?.isDemo ?? true }) : null;
   const values = {
     name: v.name,
     contact_name: v.contactName || null,
