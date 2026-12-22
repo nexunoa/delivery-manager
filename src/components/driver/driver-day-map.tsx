@@ -7,7 +7,7 @@ import type { MapOrder } from "@/lib/data/map";
 import { cn } from "@/lib/utils";
 
 /** ドライバーの「本日の配送」の地図。開いたときだけ地図を読み込む（通信量を抑える） */
-export function DriverDayMap({ orders, day }: { orders: MapOrder[]; day: string }) {
+export function DriverDayMap({ orders, day, demo = true }: { orders: MapOrder[]; day: string; demo?: boolean }) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
   if (orders.length === 0) return null;
@@ -28,7 +28,7 @@ export function DriverDayMap({ orders, day }: { orders: MapOrder[]; day: string 
       </button>
       {open && (
         <div id={panelId} className="border-t p-3">
-          <MapPanel orders={orders} fitKey={day} mapClassName="h-72" label="本日の配送先の地図" detailPath="/driver/orders" />
+          <MapPanel orders={orders} fitKey={day} mapClassName="h-72" label="本日の配送先の地図" detailPath="/driver/orders" demo={demo} />
         </div>
       )}
     </Card>

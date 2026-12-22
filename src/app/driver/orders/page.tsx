@@ -3,7 +3,8 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/common/empty-state";
 import { DriverDayMap } from "@/components/driver/driver-day-map";
 import { DriverOrderCardLink } from "@/components/driver/order-card";
-import { asDriver } from "@/lib/auth";
+import { demoEnabled } from "@/lib/app-mode";
+import { asDriver, requireUser } from "@/lib/auth";
 import { todayJst } from "@/lib/date";
 import { getDriverDay, getDriverUpcoming } from "@/lib/data/driver";
 import { getMapOrders } from "@/lib/data/map";
@@ -14,6 +15,8 @@ export const metadata = { title: "本日の配送" };
 
 export default async function DriverOrdersPage() {
   const today = todayJst();
+  // 公開デモの環境では見本の会社も架空のデータ
+  const isDemo = (await requireUser()).isDemo || demoEnabled();
   const { orders, upcoming, mapOrders } = await asDriver(async (tx, user) => {
     const [orders, upcoming, mapOrders] = await Promise.all([
       getDriverDay(tx, today), getDriverUpcoming(tx, today, 10), getMapOrders(tx, today, user.driverId),
@@ -30,7 +33,7 @@ export default async function DriverOrdersPage() {
         <p className="text-sm text-muted-foreground tabular">{formatDateLong(today)}・{orders.length}件（残り {active.length}件）</p>
       </div>
 
-      <DriverDayMap orders={mapOrders} day={today} />
+      <DriverDayMap orders={mapOrders} day={today} demo={isDemo} />
 
       {orders.length === 0 ? (
         <Card>

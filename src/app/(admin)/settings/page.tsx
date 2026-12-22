@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Building, Clock, FlaskConical, History, KeyRound, MapPin, ShieldCheck, UserRound } from "lucide-react";
+import { Building, CalendarClock, Clock, Download, FlaskConical, History, KeyRound, MapPin, ShieldCheck, UserRound } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -8,10 +8,13 @@ import { EmptyState } from "@/components/common/empty-state";
 import { PageHeader } from "@/components/common/page-header";
 import { Pagination } from "@/components/common/pagination";
 import { DeleteMasterButton } from "@/components/masters/delete-master-button";
+import { AccountsCard } from "@/components/settings/accounts-card";
 import { CompanyNameForm } from "@/components/settings/company-name-form";
 import { DemoResetButton } from "@/components/settings/demo-reset-button";
 import { OfficeFormButton } from "@/components/settings/office-form";
+import { listLogins } from "@/lib/accounts/core";
 import { asAdmin } from "@/lib/auth";
+import { db } from "@/lib/db";
 import {
   AUDIT_PAGE_SIZE, getCompanySettings, listAuditLogs, listOffices, parseAuditParams, type AuditParams,
 } from "@/lib/data/settings";
@@ -32,6 +35,13 @@ export default async function SettingsPage({ searchParams }: { searchParams: Sea
     return { user, company, offices, logs };
   });
   const hoursLeft = company?.demoHoursLeft ?? null;
+  // ログインアカウント（auth スキーマは利用者の権限では読めないため、管理者と確かめた後に特権接続で自社の分だけ読む）
+  const accounts = user.isDemo ? [] : await listLogins(db(), user.companyId);
+  const driversWithoutLogin = user.isDemo ? [] : await db()<{ id: string; name: string; code: string }[]>`
+    select d.id, d.name, d.code from public.drivers d
+     where d.company_id = ${user.companyId} and d.status <> 'retired'
+       and not exists (select 1 from public.profiles p where p.driver_id = d.id)
+     order by d.code`;
 
   return (
     <div className="space-y-5">
@@ -47,6 +57,16 @@ export default async function SettingsPage({ searchParams }: { searchParams: Sea
           </CardHeader>
           <CardContent className="space-y-5">
             <CompanyNameForm name={company?.name ?? user.companyName} />
+            {!user.isDemo && (
+              <dl className="grid gap-3 text-sm sm:grid-cols-2">
+                <DetailItem icon={CalendarClock} label="ご契約">
+                  {user.planStatus === "trial" ? "お試し中" : user.planStatus === "active" ? "ご利用中" : "停止中"}
+                  {user.planStatus === "trial" && user.trialEndsAt && (
+                    <span className="block text-xs text-muted-foreground tabular">{formatDateTimeFull(user.trialEndsAt)} まで</span>
+                  )}
+                </DetailItem>
+              </dl>
+            )}
             {company?.isDemo && (
               <div className="space-y-3 rounded-lg border border-warning/40 bg-warning-soft/50 p-4">
                 <dl className="grid gap-3 text-sm sm:grid-cols-2">
@@ -85,6 +105,31 @@ export default async function SettingsPage({ searchParams }: { searchParams: Sea
           </CardContent>
         </Card>
       </div>
+
+      {!user.isDemo && (
+        <AccountsCard
+          currentUserId={user.userId}
+          drivers={driversWithoutLogin}
+          accounts={accounts.map((a) => ({
+            userId: a.user_id, email: a.email, role: a.role, displayName: a.display_name, mustChangePassword: a.must_change_password,
+          }))}
+        />
+      )}
+
+      <Card>
+        <CardHeader className="flex-wrap">
+          <div>
+            <CardTitle className="flex items-center gap-2"><Download className="size-4 text-muted-foreground" aria-hidden />データの書き出し</CardTitle>
+            <CardDescription className="text-keep mt-1">
+              営業所・ドライバー・車両・荷主・配送案件・ステータス履歴・メモ・経費・請求・操作履歴を、表ごとの CSV（Excel で開けます）にまとめて ZIP で保存します。保管用や、ご利用をやめるときにお使いください。
+            </CardDescription>
+          </div>
+          <a href="/api/export/all" className="inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-sm font-medium whitespace-nowrap hover:bg-accent">
+            <Download className="size-4" aria-hidden />
+            全データを書き出す
+          </a>
+        </CardHeader>
+      </Card>
 
       <Card>
         <CardHeader className="flex-wrap">

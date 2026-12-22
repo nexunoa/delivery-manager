@@ -42,15 +42,25 @@ export async function startSession(userId: string, ttlMs: number = SESSION_TTL_M
 }
 
 /** Cookie のセッションが有効なら、その利用者 */
-export async function readSession(): Promise<{ id: string; isAnonymous: boolean } | null> {
+export async function readSession(): Promise<SessionUser | null> {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token || !SESSION_TOKEN_PATTERN.test(token)) return null;
-  const [row] = await db()<{ id: string; is_anonymous: boolean }[]>`
-    select u.id, u.is_anonymous
+  const tokenHash = hashToken(token);
+  const [row] = await db()<{ id: string; is_anonymous: boolean; must_change_password: boolean }[]>`
+    select u.id, u.is_anonymous, u.must_change_password
       from auth.sessions s join auth.users u on u.id = s.user_id
-     where s.token_hash = ${hashToken(token)} and s.expires_at > now()`;
-  return row ? { id: row.id, isAnonymous: row.is_anonymous } : null;
+     where s.token_hash = ${tokenHash} and s.expires_at > now()`;
+  return row ? { id: row.id, isAnonymous: row.is_anonymous, mustChangePassword: row.must_change_password, tokenHash } : null;
 }
+
+export type SessionUser = {
+  id: string;
+  isAnonymous: boolean;
+  /** 仮のパスワードのまま（最初のログイン・再発行の後）。パスワードの変更画面へ案内する */
+  mustChangePassword: boolean;
+  /** このセッションの印（パスワード変更のとき、この端末だけログインを残すのに使う） */
+  tokenHash: string;
+};
 
 /** ログアウト：DB のセッションを消し、Cookie も消す */
 export async function endSession(): Promise<void> {

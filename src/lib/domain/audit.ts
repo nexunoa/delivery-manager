@@ -18,6 +18,8 @@ export const AUDIT_ACTION_LABEL: Record<string, string> = {
   cancel: "請求を取り消し",
   share_start: "位置情報の共有を開始",
   share_stop: "位置情報の共有を停止",
+  reset_password: "パスワードを再発行",
+  export_all: "全データを書き出し",
 };
 
 export const AUDIT_ENTITY_LABEL: Record<string, string> = {
@@ -30,6 +32,7 @@ export const AUDIT_ENTITY_LABEL: Record<string, string> = {
   company: "会社情報",
   office: "営業所",
   driver_location: "位置情報",
+  account: "ログインアカウント",
 };
 
 /** 操作履歴の絞り込み（画面のタブ）。値は URL の log パラメータ */
@@ -38,7 +41,7 @@ export const AUDIT_FILTERS = [
   { key: "orders", label: "配送案件・配車", entities: ["delivery_order"] },
   { key: "masters", label: "ドライバー・車両・荷主", entities: ["driver", "driver_location", "vehicle", "client"] },
   { key: "money", label: "請求・経費", entities: ["client_invoice", "expense"] },
-  { key: "settings", label: "会社・営業所", entities: ["company", "office"] },
+  { key: "settings", label: "会社・営業所・アカウント", entities: ["company", "office", "account"] },
 ] as const satisfies readonly { key: string; label: string; entities: readonly string[] }[];
 export type AuditFilterKey = (typeof AUDIT_FILTERS)[number]["key"];
 
@@ -85,7 +88,10 @@ export function describeAudit(r: AuditRow): string {
       const label = EXPENSE_CATEGORY_LABEL[category as ExpenseCategory] ?? category;
       return join(str(d.spentOn), label, yen(d.amount));
     }
+    case "account":
+      return str(d.email);
     case "company":
+      if (r.action === "export_all") return "解約・保管用の書き出し";
       return d.from ? `「${str(d.from)}」→「${str(d.to)}」` : str(d.to);
     case "office":
       return str(d.name);

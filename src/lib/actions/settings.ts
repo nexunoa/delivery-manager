@@ -2,9 +2,9 @@
 import { revalidatePath } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import { z } from "zod";
-import { asAdmin, type CurrentUser } from "@/lib/auth";
+import { asAdmin, getCurrentUser, type CurrentUser } from "@/lib/auth";
 import type { Tx } from "@/lib/db";
-import { approximateLocation } from "@/lib/domain/location";
+import { locateAddress } from "@/lib/geocode";
 import { companySchema, officeSchema, type CompanyInput, type OfficeInput } from "@/lib/validation/settings";
 import { toFieldErrors, toUserMessage } from "./errors";
 
@@ -44,7 +44,7 @@ export async function saveOffice(input: OfficeInput, id?: string): Promise<Setti
   if (!parsed.success) return { ok: false, error: "入力内容を確認してください", fieldErrors: toFieldErrors(parsed.error) };
   if (id !== undefined && !z.uuid().safeParse(id).success) return { ok: false, error: "営業所が見つかりません" };
   const v = parsed.data;
-  const loc = approximateLocation(v.address);
+  const loc = await locateAddress(v.address, { demo: (await getCurrentUser())?.isDemo ?? true });
   const values = { name: v.name, address: v.address, lat: loc?.lat ?? null, lng: loc?.lng ?? null };
   try {
     const result = await asAdmin(async (tx, user): Promise<SettingsResult> => {

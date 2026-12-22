@@ -13,7 +13,18 @@ import { PinGlyph } from "./pin";
 import { useDriverPositions } from "./use-driver-positions";
 
 /** 実際の位置と誤認されないための表示（仕様：デモ表示であることを明記する） */
-export function MapDemoNotice({ className, withDrivers = false }: { className?: string; withDrivers?: boolean }) {
+export function MapDemoNotice({ className, withDrivers = false, demo = true }: { className?: string; withDrivers?: boolean; demo?: boolean }) {
+  if (!demo) {
+    return (
+      <p className={cn("flex items-start gap-1.5 text-xs text-muted-foreground", className)}>
+        <ShieldAlert className="mt-px size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+        <span>
+          配送先のマーカーは、住所から求めたおおよその位置です（国土地理院の住所検索）。
+          {withDrivers ? "ドライバーの位置は、本人が位置情報を共有している間だけ GPS で表示します。" : "GPS による車両の現在地ではありません。"}
+        </span>
+      </p>
+    );
+  }
   return (
     <p className={cn("flex items-start gap-1.5 text-xs text-muted-foreground", className)}>
       <ShieldAlert className="mt-px size-3.5 shrink-0 text-warning-strong" aria-hidden />
@@ -60,7 +71,7 @@ function driverStatusText(d: DriverPosition, now: Date): string {
  */
 export function MapPanel({
   orders, fitKey, withList = false, mapClassName, label, detailPath = "/orders",
-  drivers = null, liveDrivers = false, driverFilter,
+  drivers = null, liveDrivers = false, driverFilter, demo = true,
 }: {
   orders: MapOrder[];
   fitKey: string;
@@ -74,6 +85,8 @@ export function MapPanel({
   liveDrivers?: boolean;
   /** ドライバーで絞り込んでいるとき（"unassigned" ならドライバーは出さない） */
   driverFilter?: string;
+  /** デモの会社か（地図の注意書きを変える） */
+  demo?: boolean;
 }) {
   const router = useRouter();
   const [hidden, setHidden] = useState<Set<MapState>>(() => new Set());
@@ -261,7 +274,7 @@ export function MapPanel({
       </div>
 
       <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
-        <MapDemoNotice withDrivers={withDrivers} />
+        <MapDemoNotice withDrivers={withDrivers} demo={demo} />
         {unlocated.length > 0 && (
           <p className="text-xs text-muted-foreground">
             住所から位置を求められなかった案件 {formatNumber(unlocated.length, "件")}は地図に表示していません

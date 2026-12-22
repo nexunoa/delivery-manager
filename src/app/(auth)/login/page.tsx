@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { CalendarClock, ChartColumn, ShieldCheck, Smartphone } from "lucide-react";
 import { Logo } from "@/components/layout/logo";
+import { demoEnabled } from "@/lib/app-mode";
 import { getCurrentUser } from "@/lib/auth";
 import { LoginPanel } from "./login-panel";
 
@@ -16,6 +17,7 @@ const FEATURES = [
 export default async function LoginPage() {
   const user = await getCurrentUser();
   if (user) redirect(user.role === "admin" ? "/dashboard" : "/driver");
+  const demo = demoEnabled();
 
   return (
     <div className="grid min-h-dvh lg:grid-cols-[1.1fr_1fr]">
@@ -46,13 +48,13 @@ export default async function LoginPage() {
             ))}
           </ul>
         </div>
-        <p className="text-xs text-sidebar-muted">表示されるデータはすべて架空のデモデータです。</p>
+        {demo && <p className="text-xs text-sidebar-muted">表示されるデータはすべて架空のデモデータです。</p>}
       </section>
 
       <section className="flex items-center justify-center px-4 py-10 sm:px-8">
         <div className="w-full max-w-md">
           <Logo className="mb-8 lg:hidden" />
-          <LoginPanel />
+          <LoginPanel demo={demo} />
         </div>
       </section>
     </div>

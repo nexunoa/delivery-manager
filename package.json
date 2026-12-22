@@ -15,7 +15,8 @@
     "db:migrate": "tsx --env-file-if-exists=.env.local scripts/db/migrate.ts",
     "db:seed": "tsx --env-file-if-exists=.env.local scripts/seed/seed.ts",
     "db:verify": "tsx --env-file-if-exists=.env.local scripts/seed/verify.ts",
-    "screenshots": "tsx scripts/dev/screenshots.ts"
+    "screenshots": "tsx scripts/dev/screenshots.ts",
+    "company": "tsx --env-file-if-exists=.env.local scripts/admin/company.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

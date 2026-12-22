@@ -215,14 +215,21 @@ export async function validateImportRows(tx: Tx, input: ImportRow[], now = new D
 }
 
 /** 検証済みの値をまとめて登録する（1つのトランザクションで、全件か0件か） */
-export async function insertImportedOrders(tx: Tx, companyId: string, values: ValidatedImport["values"]) {
+export async function insertImportedOrders(
+  tx: Tx,
+  companyId: string,
+  values: ValidatedImport["values"],
+  /** 住所 → 位置（src/lib/geocode.ts）。省略するとデモ用の近似の位置 */
+  located?: Map<string, { lat: number; lng: number } | null>,
+) {
+  const locate = (address: string) => (located ? (located.get(address.trim()) ?? null) : approximateLocation(address));
   const clients = new Map(
     (await tx<{ id: string; address: string | null; lat: number | null; lng: number | null }[]>`select id, address, lat, lng from clients`).map((c) => [c.id, c]),
   );
   const rows = values.map((v) => {
     const client = clients.get(v.clientId);
-    const pickupLoc = client && client.address === v.pickupAddress ? { lat: client.lat, lng: client.lng } : approximateLocation(v.pickupAddress);
-    const loc = approximateLocation(v.deliveryAddress);
+    const pickupLoc = client && client.address === v.pickupAddress ? { lat: client.lat, lng: client.lng } : locate(v.pickupAddress);
+    const loc = locate(v.deliveryAddress);
     return {
       company_id: companyId,
       client_id: v.clientId,

@@ -2,9 +2,9 @@
 import { revalidatePath } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import { z } from "zod";
-import { asAdmin } from "@/lib/auth";
+import { asAdmin, getCurrentUser } from "@/lib/auth";
 import { findDriverConflicts, orderVersion } from "@/lib/data/orders";
-import { approximateLocation } from "@/lib/domain/location";
+import { locateAddresses } from "@/lib/geocode";
 import { canTransition, DELETABLE_STATUSES, ORDER_STATUS_LABEL, type OrderStatus } from "@/lib/domain/status";
 import { formatTime } from "@/lib/format";
 import { noteSchema, orderFormSchema, parseLocalDateTime, statusChangeSchema, type OrderFormInput } from "@/lib/validation/order";
@@ -41,7 +41,9 @@ export async function saveOrder(
   if (options.id && !z.uuid().safeParse(options.id).success) return { ok: false, error: "案件が見つかりません" };
   const pickupAt = parseLocalDateTime(v.pickupAt);
   const deliveryAt = parseLocalDateTime(v.deliveryAt);
-  const loc = approximateLocation(v.deliveryAddress);
+  // 地図の位置は住所から求める（デモは架空の位置、お客さまの会社は国土地理院の住所検索）。DB の処理の前に済ませる
+  const located = await locateAddresses([v.deliveryAddress, v.pickupAddress], { demo: (await getCurrentUser())?.isDemo ?? true });
+  const loc = located.get(v.deliveryAddress.trim()) ?? null;
 
   try {
     return await asAdmin(async (tx, user) => {
@@ -95,7 +97,7 @@ export async function saveOrder(
       const [client] = await tx<{ lat: number | null; lng: number | null; address: string | null }[]>`
         select lat, lng, address from clients where id = ${v.clientId}`;
       if (!client) return { ok: false as const, error: "荷主が見つかりません" };
-      const pickupLoc = client.address === v.pickupAddress ? { lat: client.lat, lng: client.lng } : approximateLocation(v.pickupAddress);
+      const pickupLoc = client.address === v.pickupAddress ? { lat: client.lat, lng: client.lng } : (located.get(v.pickupAddress.trim()) ?? null);
 
       const values = {
         client_id: v.clientId,

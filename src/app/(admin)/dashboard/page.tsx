@@ -13,7 +13,8 @@ import { AlertsCard } from "@/components/dashboard/alerts-card";
 import { HorizontalBars, SalesTrendChart, StatusDonut } from "@/components/dashboard/charts";
 import { MapPanel } from "@/components/map/map-panel";
 import { DayDoneNotice } from "@/components/dashboard/day-done-notice";
-import { asAdmin } from "@/lib/auth";
+import { demoEnabled } from "@/lib/app-mode";
+import { asAdmin, requireUser } from "@/lib/auth";
 import {
   getClientRanking, getDashboardAlerts, getDashboardKpis, getDashboardSeries, getDriverPerformance, getTodayOrders, getDayCounts,
 } from "@/lib/data/dashboard";
@@ -28,6 +29,8 @@ export default async function DashboardPage() {
   const today = todayJst();
   const monthStart = startOfMonth(today);
   const tomorrow = addDays(today, 1);
+  // 公開デモの環境では見本の会社も架空のデータ
+  const isDemo = (await requireUser()).isDemo || demoEnabled();
   const { kpis, series, drivers, clients, orders, alerts, mapOrders, next, driverPositions } = await asAdmin(async (tx) => {
     const [kpis, series, drivers, clients, orders, alerts, mapOrders, next, driverPositions] = await Promise.all([
       getDashboardKpis(tx, today),
@@ -93,6 +96,7 @@ export default async function DashboardPage() {
               <DayDoneNotice delivered={kpis.delivered} failed={kpis.failed} nextDay={tomorrow} nextCount={next.total} nextUnassigned={next.unassigned} view="map" />
             )}
             <MapPanel
+              demo={isDemo}
               orders={mapOrders}
               fitKey={today}
               mapClassName="h-72 sm:h-80"

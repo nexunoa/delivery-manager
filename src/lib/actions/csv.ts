@@ -5,6 +5,7 @@ import { unstable_rethrow } from "next/navigation";
 import { asAdmin } from "@/lib/auth";
 import { CsvDecodeError, decodeCsvBytes, parseCsv, type CsvEncoding } from "@/lib/csv/csv";
 import { ORDER_IMPORT_MAX_BYTES, readImportRows, type ImportRow } from "@/lib/csv/orders";
+import { locateAddresses } from "@/lib/geocode";
 import { insertImportedOrders, validateImportRows, type ImportPreviewRow, type ValidatedImport } from "@/lib/data/order-import";
 import { toUserMessage } from "./errors";
 
@@ -113,7 +114,8 @@ export async function commitOrderImport(formData: FormData): Promise<CommitResul
       if (validated.warningCount > (Number.isFinite(acknowledged) ? acknowledged : 0)) {
         return { ok: false as const, error: "確認した後に、登録済みの案件との重なりなどが増えました。内容を確認してからもう一度登録してください", preview };
       }
-      const inserted = await insertImportedOrders(tx, user.companyId, validated.values);
+      const located = await locateAddresses(validated.values.flatMap((v) => [v.deliveryAddress, v.pickupAddress]), { demo: user.isDemo });
+      const inserted = await insertImportedOrders(tx, user.companyId, validated.values, located);
       await tx`insert into audit_logs (company_id, actor_id, actor_name, action, entity, entity_id, detail)
                values (${user.companyId}, ${user.userId}, ${user.displayName}, 'import', 'delivery_order', null,
                        ${tx.json({
